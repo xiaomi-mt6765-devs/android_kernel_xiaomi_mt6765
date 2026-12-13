@@ -1,9 +1,10 @@
 name: Build 4.9.337 (ALPS Vendor 0.4 Fix)
-
+#Made by Cal Learned from Gemini and Claude
 on:
   workflow_dispatch:
 
 env:
+  DEFCONFIG: certus_defconfig
   KSU_SETUP_URL: https://raw.githubusercontent.com/ReSukiSU/ReSukiSU/main/kernel/setup.sh
   KSU_REF: ""
 
