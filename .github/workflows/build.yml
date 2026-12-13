@@ -1,0 +1,128 @@
+name: Build Kernel (certus) + BakaSU 
+
+on:
+  workflow_dispatch:
+
+env:
+  DEFCONFIG: certus_defconfig
+  # Root manager setup script. ReSukiSU is the one that still supports non-GKI.
+  # If you want to try SukiSU Ultra instead, swap the URL (it may fail on 4.9).
+  KSU_SETUP_URL: https://raw.githubusercontent.com/ReSukiSU/ReSukiSU/main/kernel/setup.sh
+  KSU_REF: ""
+  ANYKERNEL_REPO: https://github.com/osm0sis/AnyKernel3
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Checkout kernel source
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Install build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            bc bison flex libssl-dev libelf-dev make zip curl git cpio xz-utils \
+            gcc-aarch64-linux-gnu gcc-arm-linux-gnueabi
+
+      - name: Get Proton clang
+        run: |
+          git clone --depth=1 https://github.com/kdrag0n/proton-clang "$HOME/proton-clang"
+          echo "$HOME/proton-clang/bin" >> "$GITHUB_PATH"
+
+      - name: Remove old KSU hooks and add BakaSU manual hooks
+        run: |
+          python3 .github/apply_hooks.py
+          
+      - name: I/O scheduler + GPU DVFS responsiveness tweaks
+        run: |
+          python3 .github/apply_perf_tweaks.py
+
+      - name: List any leftover KSU lines (info only)
+        run: |
+          grep -rIn "ksu_\|CONFIG_KSU" fs kernel drivers/input security include || true
+
+      - name: Integrate ReSukiSU
+        run: |
+          curl -LSs "$KSU_SETUP_URL" | bash -s -- $KSU_REF
+
+      - name: Disable BakaSU preinit (needs CLANG_FLAGS this non-GKI tree doesn't export)
+        run: |
+          # preinit_runner.mk always tries to cross-compile and link a tiny
+          # standalone ELF ("runner.elf") using $(CLANG_FLAGS), a variable
+          # only GKI-style kernels define. On this vendor 4.9 tree it's
+          # empty, so clang falls back to the host target (x86_64) and the
+          # aarch64 linker then rejects the object ("Relocations in generic
+          # ELF (EM: 62)"). Preinit is an optional extra (hides the root
+          # hook at early init); it's not needed for su/root to work, so we
+          # replace the fragment with its own "disabled" branch instead of
+          # debugging the cross-compile.
+          F=drivers/kernelsu/tools/code_generation/preinit_runner/preinit_runner.mk
+          test -f "$F"
+          cat > "$F" <<'EOF'
+          # Preinit explicitly disabled: this non-GKI tree has no CLANG_FLAGS
+          # wired up for the preinit runner's standalone cross-compile step.
+          $(warning -- BakaSU: preinit disabled by build patch (no CLANG_FLAGS on this tree))
+          ccflags-y += -DKSU_NO_PREINIT
+          EOF
+          cat "$F"
+
+      - name: Enable KernelSU options in defconfig
+        run: |
+          cat >> arch/arm64/configs/$DEFCONFIG <<'EOF'
+          CONFIG_KSU=y
+          # SUSFS is OFF for now (Cal is holding off on compiling it) -- using
+          # plain CONFIG_KSU_MANUAL_HOOK instead of CONFIG_KSU_SUSFS, since
+          # the call-site hooks apply_hooks.py inserts are plain
+          # ksu_handle_*()/ksu_sys_read_hook style, not SUSFS-flavored ones.
+          # When SUSFS integration comes back later, this flips back to
+          # CONFIG_KSU_SUSFS=y + the CONFIG_KSU_SUSFS_* feature flags, same
+          # as before.
+          CONFIG_KSU_MANUAL_HOOK=y
+          CONFIG_KALLSYMS=y
+          CONFIG_KALLSYMS_ALL=y
+          CONFIG_LOCALVERSION="-CalxClaude-Certus-BakaSU"
+          CONFIG_KSU_FULL_NAME_FORMAT="CalxClaude-BakaSU-%KSU_VERSION%-%COMMIT_SHA%"
+          EOF
+
+      - name: Build kernel
+        run: |
+          set -o pipefail
+          export ARCH=arm64
+          export SUBARCH=arm64
+          clang --version | head -n 1
+          MAKE_ARGS="O=out ARCH=arm64 CC=clang CLANG_TRIPLE=aarch64-linux-gnu- CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_ARM32=arm-linux-gnueabi-"
+          make $MAKE_ARGS $DEFCONFIG 2>&1 | tee defconfig.log
+          make $MAKE_ARGS -j"$(nproc)" 2>&1 | tee build.log
+
+      - name: Package AnyKernel3 zip
+        run: |
+          git clone --depth=1 "$ANYKERNEL_REPO" AnyKernel3
+          IMG=""
+          for f in Image.gz-dtb Image.gz Image; do
+            if [ -f "out/arch/arm64/boot/$f" ]; then IMG="$f"; break; fi
+          done
+          echo "Using image: $IMG"
+          cp "out/arch/arm64/boot/$IMG" AnyKernel3/
+          cd AnyKernel3
+          rm -rf .git
+          zip -r9 ../certus-resukisu-kernel.zip . -x '*.git*'
+
+      - name: Upload kernel zip
+        uses: actions/upload-artifact@v4
+        with:
+          name: certus-resukisu-kernel
+          path: certus-resukisu-kernel.zip
+
+      - name: Upload logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-logs
+          path: |
+            defconfig.log
+            build.log
+          if-no-files-found: ignore
+          
