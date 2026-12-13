@@ -20,12 +20,14 @@ jobs:
 
       - name: Setup Proton Clang
         run: |
-          git clone --depth=1 https://github.com "$HOME/proton-clang"
+          git clone --depth=1 https://github.com/kdrag0n/proton-clang "$HOME/proton-clang"
+          echo "$HOME/proton-clang/bin" >> "$GITHUB_PATH"
+          
 
       - name: Clone Working 10-alps Repo
         run: |
-          git clone --depth=1 -b 10-alps https://github.com alps_ref
-
+          git clone --depth=1 -b 10-alps https://github.com/hxxzzzy/Testing-Kernel
+          
       - name: Patch 4.9.337 for ALPS Vendor 0.4
         run: |
           # 1. Replace OSS Device Tree with working ALPS Device Tree
