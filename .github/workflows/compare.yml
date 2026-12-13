@@ -26,7 +26,7 @@ jobs:
 
       - name: Clone Working 10-alps Repo & Compare Diff
         run: |
-          git clone --depth=1 -b 10-alps https://github.com alps_ref
+          git clone --depth=1 -b 10-alps https://github.com/hxxzzzy/Testing-Kernel
           echo "=== Recent Commits on 4.9.337 ==="
           git log --oneline -n 25
           echo "=== Available Defconfigs in 10-alps ==="
