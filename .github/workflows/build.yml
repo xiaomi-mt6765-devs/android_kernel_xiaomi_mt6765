@@ -1,0 +1,82 @@
+name: Build 4.9.337 (ALPS DTS Patch Test)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+
+    steps:
+      - name: Checkout 4.9.337 OSS Kernel
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 30
+
+      - name: Install Build Dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y bc bison build-essential ccache curl flex git libssl-dev libelf-dev python3 device-tree-compiler zip unzip wget
+
+      - name: Setup Clang 13 (Proton Clang)
+        run: |
+          mkdir -p clang
+          git clone --depth=1 https://github.com clang
+
+      - name: Clone Working 10-alps Repo & Compare Diff
+        run: |
+          git clone --depth=1 -b 10-alps https://github.com alps_ref
+          echo "=== Recent Commits on 4.9.337 ==="
+          git log --oneline -n 25
+          echo "=== Available Defconfigs in 10-alps ==="
+          ls -la alps_ref/arch/arm64/configs/
+          echo "=== Diff of certus_defconfig (10-alps vs 4.9.337) ==="
+          diff -u alps_ref/arch/arm64/configs/certus_defconfig arch/arm64/configs/certus_defconfig || true
+          echo "=== Diff of DTS Mediatek (10-alps vs 4.9.337) ==="
+          diff -ruN alps_ref/arch/arm64/boot/dts/mediatek/ arch/arm64/boot/dts/mediatek/ || true
+
+      - name: Apply ALPS Device Tree & Critical Configs
+        run: |
+          # Replace OSS dts/mediatek with working ALPS dts/mediatek
+          rm -rf arch/arm64/boot/dts/mediatek/*
+          cp -r alps_ref/arch/arm64/boot/dts/mediatek/* arch/arm64/boot/dts/mediatek/
+
+          # Ensure Appended DTB and ALPS CMDLINE flags match
+          ALPS_DEFCONFIG="alps_ref/arch/arm64/configs/certus_defconfig"
+          TARGET_DEFCONFIG="arch/arm64/configs/certus_defconfig"
+
+          # Sync DTB & CMDLINE lines from ALPS defconfig if present
+          grep -E "^CONFIG_BUILD_ARM64_APPENDED_DTB|^CONFIG_BUILD_ARM64_DTB_OVERLAY|^CONFIG_CMDLINE=|^CONFIG_MICROTRUST_TEE" "$ALPS_DEFCONFIG" > /tmp/alps_critical.cfg || true
+          cat /tmp/alps_critical.cfg
+          cat /tmp/alps_critical.cfg >> "$TARGET_DEFCONFIG"
+
+      - name: Compile Kernel (ARM64)
+        run: |
+          export PATH="$PWD/clang/bin:$PATH"
+          export ARCH=arm64
+          export SUBARCH=arm64
+
+          make O=out ARCH=arm64 certus_defconfig
+          make -j$(nproc --all) O=out \
+            ARCH=arm64 \
+            CC=clang \
+            CLANG_TRIPLE=aarch64-linux-gnu- \
+            CROSS_COMPILE=aarch64-linux-gnu- \
+            CROSS_COMPILE_ARM32=arm-linux-gnueabi-
+
+      - name: Check Output & Package Artifact
+        run: |
+          ls -lh out/arch/arm64/boot/
+          mkdir -p release
+          if [ -f out/arch/arm64/boot/Image.gz-dtb ]; then
+            cp out/arch/arm64/boot/Image.gz-dtb release/
+          elif [ -f out/arch/arm64/boot/Image.gz ]; then
+            cp out/arch/arm64/boot/Image.gz release/
+          fi
+
+      - name: Upload Compiled Kernel Image
+        uses: actions/upload-artifact@v4
+        with:
+          name: certus-4.9.337-alps-test
+          path: release/*
+          
