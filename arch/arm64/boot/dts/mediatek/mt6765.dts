@@ -3127,41 +3127,40 @@ firmware_class.path=/vendor/firmware";
 
 	mt_soc_pcm_voice_usb_echoref {
 		compatible = "mediatek,mt_soc_pcm_voice_usb_echoref";
+
+    };
+
+	firmware {
+		android {
+			compatible = "android,firmware";
+
+			vbmeta {
+				compatible = "android,vbmeta";
+				parts = "vbmeta,boot,system,vendor";
+			};
+
+			fstab {
+				compatible = "android,fstab";
+
+				vendor {
+					compatible = "android,vendor";
+					dev = "/dev/block/platform/bootdevice/by-name/vendor";
+					type = "ext4";
+					mnt_flags = "ro";
+					fsmgr_flags = "wait,avb";
+				};
+			};
+		};
 	};
+
 
 	pmic_clock_buffer_ctrl: pmic_clock_buffer_ctrl {
 		compatible = "mediatek,pmic_clock_buffer";
 		mediatek,clkbuf-quantity = <7>;
 		mediatek,clkbuf-config = <2 1 1 2 0 0 0>;
 		mediatek,clkbuf-driving-current = <1 1 1 1 1 1 1>;
-	};
-
-	i2c7:i2c7{};
-	i2c8:i2c8{};
-	i2c9:i2c9{};
-	smart_pa: smart_pa{};
-	md1_sim1_hot_plug_eint:md1_sim1_hot_plug_eint{};
-	md1_sim2_hot_plug_eint:md1_sim2_hot_plug_eint{};
-
-	pseudo_m4u {
-		compatible = "mediatek,mt-pseudo_m4u";
-		iommus = <&iommu M4U_PORT_DISP_RDMA0>;
-	};
-
-	pseudo_m4u-larb0 {
-		compatible = "mediatek,mt-pseudo_m4u-port";
-		mediatek,larbid = <0>;
-		iommus = <&iommu M4U_PORT_DISP_OVL0>,
-			 <&iommu M4U_PORT_DISP_2L_OVL0_LARB0>,
-			 <&iommu M4U_PORT_DISP_RDMA0>,
-			 <&iommu M4U_PORT_DISP_WDMA0>,
-			 <&iommu M4U_PORT_MDP_RDMA0>,
-			 <&iommu M4U_PORT_MDP_WDMA0>,
-			 <&iommu M4U_PORT_MDP_WROT0>,
-			 <&iommu M4U_PORT_DISP_FAKE0>;
-	};
-
-	pseudo_m4u-larb1 {
+    };
+  	pseudo_m4u-larb1 {
 		compatible = "mediatek,mt-pseudo_m4u-port";
 		mediatek,larbid = <1>;
 		iommus = <&iommu M4U_PORT_VENC_RCPU>,
