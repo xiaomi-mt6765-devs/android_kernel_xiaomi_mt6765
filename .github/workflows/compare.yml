@@ -21,7 +21,8 @@ jobs:
       - name: Setup Clang 13 (Proton Clang)
         run: |
           mkdir -p clang
-          git clone --depth=1 https://github.com clang
+          git clone --depth=1 https://github.com/kdrag0n/proton-clang "$HOME/proton-clang"
+          echo "$HOME/proton-clang/bin" >> "$GITHUB_PATH"
 
       - name: Clone Working 10-alps Repo & Compare Diff
         run: |
