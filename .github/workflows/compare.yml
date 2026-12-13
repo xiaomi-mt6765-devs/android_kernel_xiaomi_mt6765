@@ -3,6 +3,10 @@ name: Build 4.9.337 (ALPS Vendor 0.4 Fix)
 on:
   workflow_dispatch:
 
+env:
+  KSU_SETUP_URL: https://raw.githubusercontent.com/ReSukiSU/ReSukiSU/main/kernel/setup.sh
+  KSU_REF: ""
+
 jobs:
   build:
     runs-on: ubuntu-22.04
