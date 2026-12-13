@@ -27,6 +27,14 @@ jobs:
             bc bison flex libssl-dev libelf-dev make zip curl git cpio xz-utils \
             gcc-aarch64-linux-gnu gcc-arm-linux-gnueabi
 
+      - name: Install python2 (needed by drvgen/dtsi generation)
+        run: |
+          sudo add-apt-repository -y ppa:deadsnakes/ppa
+          sudo apt-get update
+          sudo apt-get install -y python2.7
+          sudo ln -sf /usr/bin/python2.7 /usr/bin/python2
+          python2 --version
+
       - name: Get Proton clang
         run: |
           git clone --depth=1 https://github.com/kdrag0n/proton-clang "$HOME/proton-clang"
