@@ -1,4 +1,4 @@
-name: Build 4.9.337 (ALPS DTS Patch Test)
+name: Build 4.9.337 (ALPS Vendor 0.4 Fix)
 
 on:
   workflow_dispatch:
@@ -11,49 +11,55 @@ jobs:
       - name: Checkout 4.9.337 OSS Kernel
         uses: actions/checkout@v4
         with:
-          fetch-depth: 30
+          fetch-depth: 10
 
       - name: Install Build Dependencies
         run: |
           sudo apt-get update
           sudo apt-get install -y bc bison build-essential ccache curl flex git libssl-dev libelf-dev python3 device-tree-compiler zip unzip wget
 
-      - name: Setup Clang 13 (Proton Clang)
+      - name: Setup Proton Clang
         run: |
-          mkdir -p clang
-          git clone --depth=1 https://github.com/kdrag0n/proton-clang "$HOME/proton-clang"
-          echo "$HOME/proton-clang/bin" >> "$GITHUB_PATH"
+          git clone --depth=1 https://github.com "$HOME/proton-clang"
 
-      - name: Clone Working 10-alps Repo & Compare Diff
+      - name: Clone Working 10-alps Repo
         run: |
-          git clone --depth=1 -b 10-alps https://github.com/hxxzzzy/Testing-Kernel
-          echo "=== Recent Commits on 4.9.337 ==="
-          git log --oneline -n 25
-          echo "=== Available Defconfigs in 10-alps ==="
-          ls -la alps_ref/arch/arm64/configs/
-          echo "=== Diff of certus_defconfig (10-alps vs 4.9.337) ==="
-          diff -u alps_ref/arch/arm64/configs/certus_defconfig arch/arm64/configs/certus_defconfig || true
-          echo "=== Diff of DTS Mediatek (10-alps vs 4.9.337) ==="
-          diff -ruN alps_ref/arch/arm64/boot/dts/mediatek/ arch/arm64/boot/dts/mediatek/ || true
+          git clone --depth=1 -b 10-alps https://github.com alps_ref
 
-      - name: Apply ALPS Device Tree & Critical Configs
+      - name: Patch 4.9.337 for ALPS Vendor 0.4
         run: |
-          # Replace OSS dts/mediatek with working ALPS dts/mediatek
+          # 1. Replace OSS Device Tree with working ALPS Device Tree
           rm -rf arch/arm64/boot/dts/mediatek/*
           cp -r alps_ref/arch/arm64/boot/dts/mediatek/* arch/arm64/boot/dts/mediatek/
 
-          # Ensure Appended DTB and ALPS CMDLINE flags match
-          ALPS_DEFCONFIG="alps_ref/arch/arm64/configs/certus_defconfig"
-          TARGET_DEFCONFIG="arch/arm64/configs/certus_defconfig"
+          # 2. Remove OSS-only CMDLINE filter & mismatched GPU/RAM_CONSOLE configs
+          TARGET="arch/arm64/configs/certus_defconfig"
+          sed -i '/CONFIG_CMDLINE/d' "$TARGET"
+          sed -i '/CONFIG_MTK_GPU_VERSION/d' "$TARGET"
+          sed -i '/CONFIG_MTK_RAM_CONSOLE/d' "$TARGET"
+          sed -i '/CONFIG_PSTORE_/d' "$TARGET"
 
-          # Sync DTB & CMDLINE lines from ALPS defconfig if present
-          grep -E "^CONFIG_BUILD_ARM64_APPENDED_DTB|^CONFIG_BUILD_ARM64_DTB_OVERLAY|^CONFIG_CMDLINE=|^CONFIG_MICROTRUST_TEE" "$ALPS_DEFCONFIG" > /tmp/alps_critical.cfg || true
-          cat /tmp/alps_critical.cfg
-          cat /tmp/alps_critical.cfg >> "$TARGET_DEFCONFIG"
+          # 3. Append working ALPS CMDLINE, GPU m1.9, and Pstore addresses
+          cat << 'EOF' >> "$TARGET"
+          CONFIG_CMDLINE="console=tty0 console=ttyMT3,921600n1 root=/dev/ram vmalloc=496M slub_max_order=0 slub_debug=O "
+          CONFIG_MTK_GPU_VERSION="rgx doma m1.9ED4940716"
+          CONFIG_MTK_RAM_CONSOLE=y
+          CONFIG_MTK_RAM_CONSOLE_USING_SRAM=y
+          CONFIG_MTK_RAM_CONSOLE_SIZE=0x800
+          CONFIG_MTK_RAM_CONSOLE_ADDR=0x0010DC00
+          CONFIG_MTK_RAM_CONSOLE_DRAM_SIZE=0x10000
+          CONFIG_MTK_RAM_CONSOLE_DRAM_ADDR=0x47C80000
+          CONFIG_PSTORE_CONSOLE_SIZE=0x40000
+          CONFIG_PSTORE_PMSG_SIZE=0x10000
+          CONFIG_PSTORE_MEM_ADDR=0x47C90000
+          CONFIG_PSTORE_MEM_SIZE=0xe0000
+          CONFIG_KUSER_HELPERS=y
+          CONFIG_COMPAT_VDSO=y
+          EOF
 
       - name: Compile Kernel (ARM64)
         run: |
-          export PATH="$PWD/clang/bin:$PATH"
+          export PATH="$HOME/proton-clang/bin:$PATH"
           export ARCH=arm64
           export SUBARCH=arm64
 
@@ -61,23 +67,18 @@ jobs:
           make -j$(nproc --all) O=out \
             ARCH=arm64 \
             CC=clang \
-            CLANG_TRIPLE=aarch64-linux-gnu- \
             CROSS_COMPILE=aarch64-linux-gnu- \
             CROSS_COMPILE_ARM32=arm-linux-gnueabi-
 
-      - name: Check Output & Package Artifact
+      - name: Package Image.gz-dtb
         run: |
           ls -lh out/arch/arm64/boot/
           mkdir -p release
-          if [ -f out/arch/arm64/boot/Image.gz-dtb ]; then
-            cp out/arch/arm64/boot/Image.gz-dtb release/
-          elif [ -f out/arch/arm64/boot/Image.gz ]; then
-            cp out/arch/arm64/boot/Image.gz release/
-          fi
+          cp out/arch/arm64/boot/Image.gz-dtb release/
 
-      - name: Upload Compiled Kernel Image
+      - name: Upload Compiled Kernel
         uses: actions/upload-artifact@v4
         with:
-          name: certus-4.9.337-alps-test
+          name: certus-4.9.337-alps-fixed
           path: release/*
           
