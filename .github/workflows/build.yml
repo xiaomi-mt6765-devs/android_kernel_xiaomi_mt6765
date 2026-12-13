@@ -32,10 +32,6 @@ jobs:
           git clone --depth=1 https://github.com/kdrag0n/proton-clang "$HOME/proton-clang"
           echo "$HOME/proton-clang/bin" >> "$GITHUB_PATH"
 
-      - name: Fix Wireguard
-        run: |
-          python3 .github/fix_wireguard_kconfig.py
-
       - name: Remove old KSU hooks and add BakaSU manual hooks
         run: |
           python3 .github/apply_hooks.py
