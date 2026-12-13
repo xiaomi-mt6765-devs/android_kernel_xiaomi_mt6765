@@ -32,7 +32,7 @@ jobs:
         run: |
           # 1. Replace OSS Device Tree with working ALPS Device Tree
           rm -rf arch/arm64/boot/dts/mediatek/*
-          cp -r alps_ref/arch/arm64/boot/dts/mediatek/* arch/arm64/boot/dts/mediatek/
+          cp -r Testing-Kernel/arch/arm64/boot/dts/mediatek/* arch/arm64/boot/dts/mediatek/
 
           # 2. Remove OSS-only CMDLINE filter & mismatched GPU/RAM_CONSOLE configs
           TARGET="arch/arm64/configs/certus_defconfig"
