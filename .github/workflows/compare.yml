@@ -40,6 +40,9 @@ jobs:
         run: |
           git clone --depth=1 -b 10-alps https://github.com/hxxzzzy/Testing-Kernel
           
+      - name: ram_console old-bootloader fix
+        run: python3 .github/apply_ramconsole_fix.py
+          
       - name: Patch 4.9.337 for ALPS Vendor 0.4
         run: |
           # 1. Remove OSS-only CMDLINE filter & mismatched GPU/RAM_CONSOLE configs
