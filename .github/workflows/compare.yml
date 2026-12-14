@@ -165,15 +165,6 @@ jobs:
           EOF
           grep -n "TIMER_STATS\|MEMCG\|CONFIG_PSI" "$T"
 
-      - name: Verify vendor-module compat config
-        run: |
-          set -e
-          for k in TIMER_STATS MEMCG PSI; do
-            if grep -q "^CONFIG_$k=y" out/.config; then echo "FAIL: CONFIG_$k is still ON"; exit 1; fi
-          done
-          grep -q "^CONFIG_MODULE_FORCE_LOAD=y" out/.config || { echo "FAIL: MODULE_FORCE_LOAD missing"; exit 1; }
-          echo "compat config OK"
-
       - name: Build kernel
         run: |
           set -o pipefail
@@ -183,6 +174,15 @@ jobs:
           MAKE_ARGS="O=out ARCH=arm64 CC=clang CLANG_TRIPLE=aarch64-linux-gnu- CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_ARM32=arm-linux-gnueabi-"
           make $MAKE_ARGS $DEFCONFIG 2>&1 | tee defconfig.log
           make $MAKE_ARGS -j"$(nproc)" 2>&1 | tee build.log
+
+      - name: Verify vendor-module compat config
+        run: |
+          set -e
+          for k in TIMER_STATS MEMCG PSI; do
+            if grep -q "^CONFIG_$k=y" out/.config; then echo "FAIL: CONFIG_$k is still ON"; exit 1; fi
+          done
+          grep -q "^CONFIG_MODULE_FORCE_LOAD=y" out/.config || { echo "FAIL: MODULE_FORCE_LOAD missing"; exit 1; }
+          echo "compat config OK"
         
       - name: Package Image.gz-dtb
         run: |
