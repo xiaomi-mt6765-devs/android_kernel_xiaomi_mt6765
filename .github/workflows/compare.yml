@@ -36,10 +36,6 @@ jobs:
           sudo ln -sf /usr/bin/python2.7 /usr/bin/python2
           python2 --version
 
-      - name: Clone Working 10-alps Repo
-        run: |
-          git clone --depth=1 -b 10-alps https://github.com/hxxzzzy/Testing-Kernel
-          
       - name: ram_console old-bootloader fix
         run: python3 .github/apply_ramconsole_fix.py
           
