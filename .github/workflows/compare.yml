@@ -98,6 +98,9 @@ jobs:
           CONFIG_KSU_MANUAL_HOOK=y
           # CONFIG_KPROBES is not set
           EOF
+          
+      - name: Module force-load + ION fix
+        run: python3 .github/apply_module_ion_fix.py
 
       - name: Remove old KSU hooks and add BakaSU manual hooks
         run: |
