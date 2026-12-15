@@ -1,5 +1,13 @@
-name: Build 4.9.337 (ALPS Vendor 0.4 Fix) 
-#Made by Cal Learned from Gemini and Claude
+# =====================================================================
+# Credits
+#   Cal (hxxzzzy)  - project owner: kernel source, testing, flashing and
+#                    every boot/log report that made the fixes possible
+#   Claude         - diagnosis from the logs, build patches and scripts
+#   Gemini         - early help getting the tree to compile
+#   ReSukiSU / BakaSU - KernelSU integration
+#   kdrag0n        - Proton Clang toolchain
+# =====================================================================
+name: Build 4.9.337 (ALPS Vendor)
 on:
   workflow_dispatch:
 
@@ -153,7 +161,7 @@ jobs:
           CONFIG_KSU_FULL_NAME_FORMAT="CalxClaude-BakaSU-%KSU_VERSION%-%COMMIT_SHA%"
           EOF
 
-      - name: Layout fix for old vendor modules (no TIMER_STATS/MEMCG/PSI)
+      - name: Layout fix for old vendor modules (no TIMER_STATS/MEMCG, PSI kept for lmkd)
         run: |
           T="arch/arm64/configs/$DEFCONFIG"
           sed -i '/CONFIG_TIMER_STATS/d;/CONFIG_MEMCG/d;/CONFIG_PSI/d' "$T"
@@ -161,9 +169,16 @@ jobs:
           # CONFIG_TIMER_STATS is not set
           # CONFIG_MEMCG is not set
           # CONFIG_MEMCG_SWAP is not set
-          # CONFIG_PSI is not set
+          CONFIG_PSI=y
           EOF
           grep -n "TIMER_STATS\|MEMCG\|CONFIG_PSI" "$T"
+
+      - name: Quiet logs + smaller log buffer
+        run: |
+          python3 .github/apply_quiet.py
+          T="arch/arm64/configs/$DEFCONFIG"
+          sed -i '/CONFIG_LOG_BUF_SHIFT/d' "$T"
+          echo "CONFIG_LOG_BUF_SHIFT=19" >> "$T"
 
       - name: Build kernel
         run: |
@@ -178,9 +193,10 @@ jobs:
       - name: Verify vendor-module compat config
         run: |
           set -e
-          for k in TIMER_STATS MEMCG PSI; do
+          for k in TIMER_STATS MEMCG; do
             if grep -q "^CONFIG_$k=y" out/.config; then echo "FAIL: CONFIG_$k is still ON"; exit 1; fi
           done
+          grep -q "^CONFIG_PSI=y" out/.config || { echo "FAIL: PSI missing"; exit 1; }
           grep -q "^CONFIG_MODULE_FORCE_LOAD=y" out/.config || { echo "FAIL: MODULE_FORCE_LOAD missing"; exit 1; }
           echo "compat config OK"
         
@@ -195,4 +211,5 @@ jobs:
         with:
           name: certus-4.9.337-alps-fixed
           path: release/*
+
           
