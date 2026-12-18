@@ -56,6 +56,9 @@ jobs:
 
       - name: pstore window fix (crash log survives reboot)
         run: python3 .github/apply_pstore_fix.py
+
+      - name: PCM memset fix
+        run: python3 .github/apply_pcm_fix.py
           
       - name: Patch 4.9.337 for ALPS Vendor 0.4
         run: |
