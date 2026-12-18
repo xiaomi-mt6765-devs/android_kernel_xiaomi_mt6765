@@ -16,7 +16,7 @@ on:
         description: "Build variant (debug = records crash logs, quiet = minimal logging)"
         type: choice
         options: [debug, quiet]
-        default: debug
+        default: quiet
 
 env:
   DEFCONFIG: certus_defconfig
