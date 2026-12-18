@@ -196,7 +196,7 @@ jobs:
           CONFIG_LOG_BUF_SHIFT=17
           CONFIG_CONSOLE_LOGLEVEL_DEFAULT=3
           CONFIG_MESSAGE_LOGLEVEL_DEFAULT=3
-          # CONFIG_DYNAMIC_DEBUG is not set
+          CONFIG_DYNAMIC_DEBUG=y
           # CONFIG_PANIC_ON_OOPS is not set
           EOF
           else
@@ -228,6 +228,7 @@ jobs:
           grep -q "^CONFIG_MODULE_FORCE_LOAD=y" out/.config || { echo "FAIL: MODULE_FORCE_LOAD missing"; exit 1; }
           grep -q "^CONFIG_PSTORE_RAM=y" out/.config || { echo "FAIL: PSTORE_RAM missing"; exit 1; }
           grep -q "^CONFIG_PSTORE_CONSOLE=y" out/.config || { echo "FAIL: PSTORE_CONSOLE missing"; exit 1; }
+          grep -q "^CONFIG_DYNAMIC_DEBUG=y" out/.config || { echo "FAIL: DYNAMIC_DEBUG missing (vendor modules need __dynamic_pr_debug)"; exit 1; }
           echo "compat config OK"
         
       - name: Package Image.gz-dtb
@@ -241,5 +242,6 @@ jobs:
         with:
           name: certus-4.9.337-${{ inputs.variant }}
           path: release/*
+
 
           
