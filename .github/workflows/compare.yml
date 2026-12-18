@@ -8,8 +8,15 @@
 #   kdrag0n        - Proton Clang toolchain
 # =====================================================================
 name: Build 4.9.337 (ALPS Vendor)
+run-name: Build 4.9.337 (${{ inputs.variant }})
 on:
   workflow_dispatch:
+    inputs:
+      variant:
+        description: "Build variant (debug = records crash logs, quiet = minimal logging)"
+        type: choice
+        options: [debug, quiet]
+        default: debug
 
 env:
   DEFCONFIG: certus_defconfig
@@ -46,6 +53,9 @@ jobs:
 
       - name: ram_console old-bootloader fix
         run: python3 .github/apply_ramconsole_fix.py
+
+      - name: pstore window fix (crash log survives reboot)
+        run: python3 .github/apply_pstore_fix.py
           
       - name: Patch 4.9.337 for ALPS Vendor 0.4
         run: |
@@ -173,12 +183,27 @@ jobs:
           EOF
           grep -n "TIMER_STATS\|MEMCG\|CONFIG_PSI" "$T"
 
-      - name: Quiet logs + smaller log buffer
+      - name: Variant config (${{ inputs.variant }})
         run: |
-          python3 .github/apply_quiet.py
           T="arch/arm64/configs/$DEFCONFIG"
-          sed -i '/CONFIG_LOG_BUF_SHIFT/d' "$T"
-          echo "CONFIG_LOG_BUF_SHIFT=19" >> "$T"
+          sed -i '/CONFIG_LOG_BUF_SHIFT/d;/CONFIG_CONSOLE_LOGLEVEL/d;/CONFIG_MESSAGE_LOGLEVEL/d;/CONFIG_DYNAMIC_DEBUG/d;/CONFIG_PANIC_ON_OOPS/d' "$T"
+          if [ "${{ inputs.variant }}" = "quiet" ]; then
+            python3 .github/apply_quiet.py
+            cat >> "$T" <<'EOF'
+          CONFIG_LOG_BUF_SHIFT=17
+          CONFIG_CONSOLE_LOGLEVEL_DEFAULT=3
+          CONFIG_MESSAGE_LOGLEVEL_DEFAULT=3
+          # CONFIG_DYNAMIC_DEBUG is not set
+          # CONFIG_PANIC_ON_OOPS is not set
+          EOF
+          else
+            cat >> "$T" <<'EOF'
+          CONFIG_LOG_BUF_SHIFT=19
+          CONFIG_DYNAMIC_DEBUG=y
+          CONFIG_PANIC_ON_OOPS=y
+          EOF
+          fi
+          grep -n "LOG_BUF_SHIFT\|LOGLEVEL\|DYNAMIC_DEBUG\|PANIC_ON_OOPS" "$T"
 
       - name: Build kernel
         run: |
@@ -198,6 +223,8 @@ jobs:
           done
           grep -q "^CONFIG_PSI=y" out/.config || { echo "FAIL: PSI missing"; exit 1; }
           grep -q "^CONFIG_MODULE_FORCE_LOAD=y" out/.config || { echo "FAIL: MODULE_FORCE_LOAD missing"; exit 1; }
+          grep -q "^CONFIG_PSTORE_RAM=y" out/.config || { echo "FAIL: PSTORE_RAM missing"; exit 1; }
+          grep -q "^CONFIG_PSTORE_CONSOLE=y" out/.config || { echo "FAIL: PSTORE_CONSOLE missing"; exit 1; }
           echo "compat config OK"
         
       - name: Package Image.gz-dtb
@@ -209,7 +236,7 @@ jobs:
       - name: Upload Compiled Kernel
         uses: actions/upload-artifact@v4
         with:
-          name: certus-4.9.337-alps-fixed
+          name: certus-4.9.337-${{ inputs.variant }}
           path: release/*
 
           
